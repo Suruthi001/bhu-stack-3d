@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bhu-Stack 3D — 3D ULPIN and Vertical Property Mapping</title>
+<meta name="description" content="Prototype 3D cadastre: volumetric property units, 3D ULPINs, point cloud extraction and topology validation.">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<header>
+  <strong>Bhu-Stack<span>3D</span></strong>
+  <nav><a href="#registry">Registry</a><a href="#cloud">Point cloud</a><a href="#validate">Validation</a><a href="#verify">Verify ID</a><a href="#method">Method</a></nav>
+</header>
+
+<main>
+  <section class="intro">
+    <h1>Give every floor, basement and tunnel its own land identity</h1>
+    <p>A 2D land record stops at the ground. This prototype records property as volumes, issues each one a 3D ULPIN, and flags claims that collide.</p>
+    <p class="note">Demonstration with fictional owners and synthetic survey data. The IDs are a proposed extension, not official government ULPINs.</p>
+  </section>
+
+  <section id="registry">
+    <h2>3D property registry</h2>
+    <div class="toolbar">
+      <label class="btn">Import parcel GeoJSON<input type="file" id="geojson" accept=".geojson,.json" hidden></label>
+      <button id="exp-geo">Export GeoJSON</button>
+      <button id="exp-city">Export CityJSON</button>
+      <button id="reset">Reset sample</button>
+    </div>
+    <div class="split">
+      <div class="stage">
+        <div id="view" role="img" aria-label="3D view of parcels and property volumes"></div>
+        <div id="layers"></div>
+        <label class="slider">Explode floors <input type="range" id="explode" min="0" max="3" step="0.1" value="0"></label>
+      </div>
+      <aside>
+        <div id="detail"><p>Select a volume in the 3D view or the table.</p></div>
+        <details>
+          <summary>Add a property volume</summary>
+          <form id="add">
+            <label>Name<input name="name" required value="New unit"></label>
+            <label>Type<select name="type"></select></label>
+            <label>Parent parcel<select name="parcel"></select></label>
+            <label>Level (negative = underground)<input name="level" type="number" min="-99" max="99" value="0" required></label>
+            <div class="row"><label>East x (m)<input name="x" type="number" step="any" value="10" required></label><label>North y (m)<input name="y" type="number" step="any" value="10" required></label></div>
+            <div class="row"><label>Width (m)<input name="w" type="number" step="any" min="0.1" value="8" required></label><label>Depth (m)<input name="d" type="number" step="any" min="0.1" value="8" required></label></div>
+            <div class="row"><label>Bottom z (m)<input name="zmin" type="number" step="any" value="-12" required></label><label>Top z (m)<input name="zmax" type="number" step="any" value="-9" required></label></div>
+            <label>Right holder<input name="owner" value=""></label>
+            <button class="primary">Issue 3D ULPIN</button>
+          </form>
+        </details>
+      </aside>
+    </div>
+    <div class="scroll"><table id="units"><thead><tr><th>3D ULPIN</th><th>Name</th><th>Type</th><th>Z range (m)</th><th>Volume (m³)</th><th>Right holder</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section id="cloud">
+    <h2>Point cloud to vertical parcels</h2>
+    <p>Builds a terrain model, finds buildings above it, segments floors and splits each floor into units. Upload an <code>x y z</code> file in metres, or use the synthetic scene.</p>
+    <div class="toolbar">
+      <button class="primary" id="run">Run on synthetic scene</button>
+      <label class="btn">Upload XYZ / CSV<input type="file" id="xyz" accept=".xyz,.csv,.txt" hidden></label>
+      <label>Units per floor <input type="number" id="per" min="1" max="8" value="2"></label>
+      <button id="register" disabled>Register results in 3D</button>
+    </div>
+    <p id="cloud-status" role="status"></p>
+    <div class="split even">
+      <canvas id="plan" width="640" height="560" aria-label="Top view of point cloud and extracted footprints"></canvas>
+      <div class="scroll"><table id="found"><thead><tr><th>Building</th><th>Footprint (m²)</th><th>Height (m)</th><th>Floors</th><th>Floor method</th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="validate">
+    <h2>Topology validation</h2>
+    <p>Checks run after every change: overlapping volumes, units outside their parcel, broken footprints, bad heights, duplicate IDs and missing right holders.</p>
+    <div class="toolbar"><button id="conflict">Inject a sample conflict</button></div>
+    <ul id="issues"></ul>
+  </section>
+
+  <section id="verify">
+    <h2>Verify a 3D ULPIN</h2>
+    <form id="lookup" class="toolbar"><input id="code" aria-label="3D ULPIN" placeholder="Paste a 3D ULPIN" size="34"><button class="primary">Verify</button></form>
+    <p id="decoded" role="status"></p>
+    <div class="anatomy">
+      <div><b>14 characters</b><span>Parent land parcel</span></div>
+      <div><b>A</b><span>Unit type: S A C P U E R</span></div>
+      <div><b>F03 / B01</b><span>Floor or depth level</span></div>
+      <div><b>001</b><span>Serial on that level</span></div>
+      <div><b>K</b><span>ISO 7064 check character</span></div>
+    </div>
+  </section>
+
+  <section id="method">
+    <h2>Method and roadmap</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Requirement</th><th>In this prototype</th><th>Production step</th></tr></thead>
+      <tbody>
+        <tr><td>Building extraction</td><td>Terrain filter and roof planarity rules</td><td>Trained segmentation on drone orthophotos and LiDAR (e.g. U-Net, PointNet++)</td></tr>
+        <tr><td>Floor segmentation</td><td>Height histogram peaks, else 3 m estimate</td><td>Floor plan parsing and indoor scans</td></tr>
+        <tr><td>Vertical delineation</td><td>Equal split of each floor</td><td>Sanctioned floor plans georeferenced to the footprint</td></tr>
+        <tr><td>Positioning</td><td>WGS84 origin with local metres</td><td>GNSS/CORS control, projected CRS, surveyed vertical datum</td></tr>
+        <tr><td>Storage and scale</td><td>Browser memory, file export</td><td>PostGIS with SFCGAL, 3D Tiles, API and access control</td></tr>
+        <tr><td>Legal model</td><td>Volume, right holder, right type</td><td>ISO 19152 LADM mapping and mutation history</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</main>
+<footer>Prototype for demonstration. Not a legal land record.</footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
